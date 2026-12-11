@@ -20,6 +20,8 @@ using osu.Game.Rulesets.Mania2P.UI;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
+using osu.Game.Scoring;
+using osu.Game.Screens.Ranking.Statistics;
 using osu.Game.Skinning;
 using osuTK;
 
@@ -81,6 +83,23 @@ namespace osu.Game.Rulesets.Mania2P
         public override IEnumerable<KeyBinding> GetDefaultKeyBindings(int variant = 0) => inner.GetDefaultKeyBindings(variant);
         public override IEnumerable<HitResult> GetValidHitResults() => inner.GetValidHitResults();
 
+        public override StatisticItem[] CreateStatisticsForScore(ScoreInfo score, IBeatmap playableBeatmap)
+        {
+            var baseStats = inner.CreateStatisticsForScore(score, playableBeatmap);
+            var lastPlay = Mania2PStatsTracker.LastPlay;
+            if (lastPlay != null)
+            {
+                var snapshot = lastPlay.GetSnapshot();
+                if (snapshot.HasData)
+                {
+                    var item = new StatisticItem("2P Match Results (P1 vs P2)", () => new Mania2PResultsCard(snapshot), requiresHitEvents: false);
+                    return new[] { item }.Concat(baseStats).ToArray();
+                }
+            }
+
+            return baseStats;
+        }
+
         public override int GetVariantForBeatmap(IBeatmapInfo beatmapInfo, IReadOnlyList<Mod>? mods = null)
         {
             var mirror = mods?.OfType<Mania2PModMirror>().FirstOrDefault();
@@ -114,6 +133,11 @@ namespace osu.Game.Rulesets.Mania2P
                     {
                         LabelText = "Right 4K Scroll (Player 2)",
                         Current = Mania2PScrollConfig.RightDirection,
+                    },
+                    new SettingsCheckbox
+                    {
+                        LabelText = "Show 2P Scoreboard (Left & Right)",
+                        Current = Mania2PScrollConfig.ShowScoreboard,
                     },
                     new SettingsSlider<double>
                     {

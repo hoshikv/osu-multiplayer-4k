@@ -1,24 +1,87 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Graphics;
+using osu.Framework.Graphics.Containers;
 using osu.Game.Beatmaps;
+using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mania.Beatmaps;
+using osu.Game.Rulesets.Mania.Objects;
 using osu.Game.Rulesets.Mania.UI;
 using osu.Game.Rulesets.Mania2P.Mods;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Objects.Drawables;
 using osu.Game.Rulesets.UI;
 using osu.Game.Rulesets.UI.Scrolling;
 using osu.Game.Rulesets.UI.Scrolling.Algorithms;
+using osuTK;
 
 namespace osu.Game.Rulesets.Mania2P.UI
 {
     public partial class DrawableMania2PRuleset : DrawableManiaRuleset
     {
+        private Mania2PScoreOverlay? scoreOverlay;
+        private Mania2PStatsTracker? statsTracker;
+
         public DrawableMania2PRuleset(Ruleset ruleset, IBeatmap beatmap, IReadOnlyList<Mod>? mods = null)
             : base(ruleset, beatmap, mods)
         {
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            var mirror = Mods?.OfType<Mania2PModMirror>().FirstOrDefault();
+            if (mirror != null)
+            {
+                int p1Total = 0;
+                int p2Total = 0;
+
+                foreach (var obj in Beatmap.HitObjects)
+                {
+                    int weight = obj is HoldNote ? 2 : 1;
+                    if (obj.Column < 4)
+                        p1Total += weight;
+                    else
+                        p2Total += weight;
+                }
+
+                statsTracker = new Mania2PStatsTracker(p1Total, p2Total);
+                Mania2PStatsTracker.LastPlay = statsTracker;
+
+                NewResult += statsTracker.OnNewResult;
+                RevertResult += statsTracker.OnRevertResult;
+
+                if (Mania2PScrollConfig.ShowScoreboard.Value)
+                {
+                    scoreOverlay = new Mania2PScoreOverlay(p1Total, p2Total);
+                    Overlays.Add(scoreOverlay);
+
+                    NewResult += scoreOverlay.OnNewResult;
+                    RevertResult += scoreOverlay.OnRevertResult;
+                }
+            }
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (statsTracker != null)
+            {
+                NewResult -= statsTracker.OnNewResult;
+                RevertResult -= statsTracker.OnRevertResult;
+            }
+
+            if (scoreOverlay != null)
+            {
+                NewResult -= scoreOverlay.OnNewResult;
+                RevertResult -= scoreOverlay.OnRevertResult;
+            }
+
+            base.Dispose(isDisposing);
         }
 
         private static ScrollingDirection resolveDirection(ScrollDirectionOption opt, ManiaScrollingDirection fallback) => opt switch
@@ -62,6 +125,10 @@ namespace osu.Game.Rulesets.Mania2P.UI
         private readonly ScrollingDirection leftDirection;
         private readonly ScrollingDirection rightDirection;
 
+        private Mania2PSideOverlay? leftSideOverlay;
+        private Mania2PSideOverlay? rightSideOverlay;
+        private Mania2PSideOverlay? singleStageOverlay;
+
         public Mania2PStage(int firstColumnIndex, StageDefinition definition, ref ManiaAction columnStartAction)
             : base(firstColumnIndex, definition, ref columnStartAction)
         {
@@ -86,6 +153,124 @@ namespace osu.Game.Rulesets.Mania2P.UI
         {
             var dir = index < 4 ? Mania2PPlayfield.ActiveLeftDirection : Mania2PPlayfield.ActiveRightDirection;
             return new Mania2PColumn(index, isSpecial, dir);
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            hideSharedComboCounters(this);
+
+            if (Definition.Columns == 8)
+            {
+                DisplayJudgements.Value = false;
+
+                leftSideOverlay = new Mania2PSideOverlay(leftDirection, includeJudgements: true)
+                {
+                    Depth = float.MinValue,
+                };
+                rightSideOverlay = new Mania2PSideOverlay(rightDirection, includeJudgements: true)
+                {
+                    Depth = float.MinValue,
+                };
+
+                AddInternal(leftSideOverlay);
+                AddInternal(rightSideOverlay);
+            }
+            else if (Definition.Columns == 4)
+            {
+                var stageDir = stageFirstColumnIndex < 4 ? leftDirection : rightDirection;
+                singleStageOverlay = new Mania2PSideOverlay(stageDir, includeJudgements: false)
+                {
+                    Anchor = Anchor.TopCentre,
+                    Origin = Anchor.TopCentre,
+                    Depth = float.MinValue,
+                };
+                AddInternal(singleStageOverlay);
+            }
+
+            NewResult += onStageNewResult;
+            RevertResult += onStageRevertResult;
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            if (leftSideOverlay != null && rightSideOverlay != null && Columns.Length >= 8)
+            {
+                var p0 = Columns[0].ToSpaceOfOtherDrawable(Vector2.Zero, this);
+                var p3 = Columns[3].ToSpaceOfOtherDrawable(new Vector2(Columns[3].DrawWidth, 0), this);
+                leftSideOverlay.X = (p0.X + p3.X) * 0.5f;
+
+                var p4 = Columns[4].ToSpaceOfOtherDrawable(Vector2.Zero, this);
+                var p7 = Columns[7].ToSpaceOfOtherDrawable(new Vector2(Columns[7].DrawWidth, 0), this);
+                rightSideOverlay.X = (p4.X + p7.X) * 0.5f;
+            }
+        }
+
+        private void onStageNewResult(DrawableHitObject judgedObject, JudgementResult result)
+        {
+            if (result.HitObject is not ManiaHitObject maniaObj)
+                return;
+
+            if (leftSideOverlay != null && rightSideOverlay != null)
+            {
+                if (maniaObj.Column < 4)
+                    leftSideOverlay.OnNewResult(judgedObject, result);
+                else
+                    rightSideOverlay.OnNewResult(judgedObject, result);
+            }
+            else if (singleStageOverlay != null)
+            {
+                singleStageOverlay.OnNewResult(judgedObject, result);
+            }
+        }
+
+        private void onStageRevertResult(JudgementResult result)
+        {
+            if (result.HitObject is not ManiaHitObject maniaObj)
+                return;
+
+            if (leftSideOverlay != null && rightSideOverlay != null)
+            {
+                if (maniaObj.Column < 4)
+                    leftSideOverlay.OnRevertResult(result);
+                else
+                    rightSideOverlay.OnRevertResult(result);
+            }
+            else if (singleStageOverlay != null)
+            {
+                singleStageOverlay.OnRevertResult(result);
+            }
+        }
+
+        private static readonly PropertyInfo? internalChildrenProp =
+            typeof(CompositeDrawable).GetProperty("InternalChildren", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static void hideSharedComboCounters(CompositeDrawable root)
+        {
+            if (internalChildrenProp?.GetValue(root) is not IReadOnlyList<Drawable> children)
+                return;
+
+            foreach (var child in children)
+            {
+                if (child.GetType().Name.Contains("ComboCounter"))
+                {
+                    child.Alpha = 0;
+                    continue;
+                }
+
+                if (child is CompositeDrawable composite)
+                    hideSharedComboCounters(composite);
+            }
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            NewResult -= onStageNewResult;
+            RevertResult -= onStageRevertResult;
+            base.Dispose(isDisposing);
         }
     }
 

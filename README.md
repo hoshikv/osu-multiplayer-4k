@@ -5,6 +5,9 @@ An official-style custom ruleset for **osu!lazer** that lets two players play **
 ## Features
 - **`2P` Mod (`2P Identical (4K+4K)`):** Toggle on/off directly from Mod Select (`F1` → Conversion). Automatically converts any beatmap to 4K and duplicates every note and hold note identically to columns 1–4 (left) and columns 5–8 (right).
 - **Independent Left / Right Downscroll & Upscroll:** Player 1 and Player 2 can each use their preferred scroll direction (e.g., P1 Downscroll + P2 Upscroll), configurable in **Settings → Rulesets → `osu!mania 2P`** or overridden per play in **Mod Customization**.
+- **Split In-Lane Judgements & Independent Combos:** Judgements (`MAX / 300 / 200 / 100 / 50 / MISS` using your active skin) and combo counters are split and centered independently over Left 4K (P1) and Right 4K (P2) — a miss on one side won't reset the other player's combo.
+- **End-of-Play P1 vs P2 Match Results:** After finishing a map, click the score card on the Results screen to view the **`2P Match Results (P1 vs P2)`** comparison (winner banner, score, accuracy, max combo, and full hit breakdown).
+- **Optional Live 2P Scoreboard:** Toggle **`Show 2P Scoreboard (Left & Right)`** in **Settings → Rulesets → `osu!mania 2P`** to display live corner score cards during gameplay.
 - **Two Stage Layout Modes:**
   - **Single 8K (Default):** Works with 8K skins that add a center gap (e.g., `ColumnSpacing: 2,2,2,160,2,2,2`).
   - **Native Dual Stages (`4K + 4K`):** Toggleable in Mod Customization to use osu!lazer's native dual 4K stages (works out of the box with standard 4K skins).

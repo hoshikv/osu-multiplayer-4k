@@ -14,12 +14,14 @@ namespace osu.Game.Rulesets.Mania2P
 
         public static readonly Bindable<ManiaScrollingDirection> LeftDirection = new Bindable<ManiaScrollingDirection>(ManiaScrollingDirection.Down);
         public static readonly Bindable<ManiaScrollingDirection> RightDirection = new Bindable<ManiaScrollingDirection>(ManiaScrollingDirection.Down);
+        public static readonly BindableBool ShowScoreboard = new BindableBool(false);
 
         static Mania2PScrollConfig()
         {
             load();
             LeftDirection.BindValueChanged(_ => save());
             RightDirection.BindValueChanged(_ => save());
+            ShowScoreboard.BindValueChanged(_ => save());
         }
 
         private static void load()
@@ -39,6 +41,8 @@ namespace osu.Game.Rulesets.Mania2P
                         LeftDirection.Value = l;
                     else if (key == "Right" && Enum.TryParse<ManiaScrollingDirection>(val, out var r))
                         RightDirection.Value = r;
+                    else if (key == "ShowScoreboard" && bool.TryParse(val, out var s))
+                        ShowScoreboard.Value = s;
                 }
             }
             catch
@@ -54,7 +58,7 @@ namespace osu.Game.Rulesets.Mania2P
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);
 
-                File.WriteAllText(configPath, $"Left={LeftDirection.Value}\nRight={RightDirection.Value}\n");
+                File.WriteAllText(configPath, $"Left={LeftDirection.Value}\nRight={RightDirection.Value}\nShowScoreboard={ShowScoreboard.Value}\n");
             }
             catch
             {
